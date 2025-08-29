@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test MIDI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 560px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section:last-child {
+            margin-bottom: 0;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 200px;
+            margin: 10px;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .keyboard {
+            display: flex;
+            justify-content: center;
+            gap: 2px;
+            margin: 20px 0;
+        }
+
+        .key {
+            position: relative;
+            width: 40px;
+            height: 120px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 0 0 8px 8px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #333;
+            user-select: none;
+        }
+
+        .key:hover {
+            background: #f0f0f0;
+        }
+
+        .key:active,
+        .key.playing {
+            background: #ff6b6b;
+            color: white;
+            transform: translateY(2px);
+        }
+
+        .key.black {
+            width: 28px;
+            height: 80px;
+            background: #333;
+            color: white;
+            border: 2px solid #333;
+            margin-left: -14px;
+            margin-right: -14px;
+            z-index: 1;
+            border-radius: 0 0 6px 6px;
+        }
+
+        .key.black:hover {
+            background: #555;
+        }
+
+        .key.black:active,
+        .key.black.playing {
+            background: #ff4757;
+            transform: translateY(2px);
+        }
+
+        .key:disabled {
+            background: #ccc;
+            color: #999;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .key.black:disabled {
+            background: #999;
+            color: #ccc;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s ease;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            text-align: left;
+        }
+
+        .status {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+            text-align: left;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #495057;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .status-line {
+            margin-bottom: 4px;
+        }
+
+        .status-line:last-child {
+            margin-bottom: 0;
+        }
+
+        .error {
+            color: #dc3545;
+        }
+
+        .success {
+            color: #28a745;
+        }
+
+        .info {
+            color: #17a2b8;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Test MIDI</h1>
+
+        <div id="error-container" class="hidden">
+            <div class="error-message">
+                Your browser doesn't support Web MIDI. Use Chrome/Edge and HTTPS.
+            </div>
+        </div>
+
+        <div id="main-content">
+            <div class="section">
+                <button id="connect-btn">Connect to MIDI</button>
+            </div>
+
+            <div id="device-section" class="section hidden">
+                <label for="midi-output">MIDI Output:</label>
+                <select id="midi-output">
+                    <option value="">Select device...</option>
+                </select>
+            </div>
+
+            <div id="play-section" class="section hidden">
+                <h3>Keyboard (C4 - C5)</h3>
+                <div class="keyboard" id="keyboard">
+                    <div class="key" data-note="60" data-name="C4">C</div>
+                    <div class="key black" data-note="61" data-name="C#4">C#</div>
+                    <div class="key" data-note="62" data-name="D4">D</div>
+                    <div class="key black" data-note="63" data-name="D#4">D#</div>
+                    <div class="key" data-note="64" data-name="E4">E</div>
+                    <div class="key" data-note="65" data-name="F4">F</div>
+                    <div class="key black" data-note="66" data-name="F#4">F#</div>
+                    <div class="key" data-note="67" data-name="G4">G</div>
+                    <div class="key black" data-note="68" data-name="G#4">G#</div>
+                    <div class="key" data-note="69" data-name="A4">A</div>
+                    <div class="key black" data-note="70" data-name="A#4">A#</div>
+                    <div class="key" data-note="71" data-name="B4">B</div>
+                    <div class="key" data-note="72" data-name="C5">C</div>
+                </div>
+            </div>
+
+            <div class="status" id="status-log">
+                <div class="status-line info">Ready to connect to MIDI</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class MIDIController {
+            constructor() {
+                this.midiAccess = null;
+                this.selectedOutput = null;
+                this.isPlaying = false;
+                this.noteOn = 0x90; // Note On, Channel 1
+                this.noteOff = 0x80; // Note Off, Channel 1
+                this.noteC4 = 60; // Middle C
+                this.velocity = 99;
+
+                this.init();
+            }
+
+            init() {
+                this.checkMIDISupport();
+                this.bindEvents();
+            }
+
+            checkMIDISupport() {
+                if (!navigator.requestMIDIAccess) {
+                    this.showError();
+                    return;
+                }
+                this.log('Web MIDI API available', 'info');
+            }
+
+            showError() {
+                document.getElementById('error-container').classList.remove('hidden');
+                document.getElementById('main-content').classList.add('hidden');
+            }
+
+            bindEvents() {
+                document.getElementById('connect-btn').addEventListener('click', () => {
+                    this.connectMIDI();
+                });
+
+                document.getElementById('midi-output').addEventListener('change', (e) => {
+                    this.selectOutput(e.target.value);
+                });
+
+                this.bindKeyboardEvents();
+            }
+
+            async connectMIDI() {
+                try {
+                    this.log('Connecting to MIDI...', 'info');
+                    this.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+                    this.log('Connected to MIDI', 'success');
+                    this.populateOutputs();
+                    document.getElementById('device-section').classList.remove('hidden');
+                } catch (error) {
+                    this.log(`Connection error: ${error.message}`, 'error');
+                }
+            }
+
+            populateOutputs() {
+                const select = document.getElementById('midi-output');
+                select.innerHTML = '<option value="">Select device...</option>';
+
+                const outputs = Array.from(this.midiAccess.outputs.values());
+
+                if (outputs.length === 0) {
+                    this.log('No MIDI outputs available', 'error');
+                    return;
+                }
+
+                outputs.forEach(output => {
+                    const option = document.createElement('option');
+                    option.value = output.id;
+                    option.textContent = output.name || `Output ${output.id}`;
+                    select.appendChild(option);
+                });
+
+                this.log(`Found ${outputs.length} MIDI outputs`, 'info');
+            }
+
+            selectOutput(outputId) {
+                if (!outputId) {
+                    this.selectedOutput = null;
+                    this.disableKeyboard();
+                    document.getElementById('play-section').classList.add('hidden');
+                    this.log('Output deselected', 'info');
+                    return;
+                }
+
+                this.selectedOutput = this.midiAccess.outputs.get(outputId);
+                this.enableKeyboard();
+                document.getElementById('play-section').classList.remove('hidden');
+                this.log(`Selected: ${this.selectedOutput.name || outputId}`, 'success');
+            }
+
+            bindKeyboardEvents() {
+                const keys = document.querySelectorAll('.key');
+
+                keys.forEach(key => {
+                    // Mouse events
+                    key.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        this.startNote(parseInt(key.dataset.note), key.dataset.name, key);
+                    });
+                    key.addEventListener('mouseup', (e) => {
+                        e.preventDefault();
+                        this.stopNote(parseInt(key.dataset.note), key);
+                    });
+                    key.addEventListener('mouseleave', (e) => {
+                        e.preventDefault();
+                        this.stopNote(parseInt(key.dataset.note), key);
+                    });
+
+                    // Touch events
+                    key.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        this.startNote(parseInt(key.dataset.note), key.dataset.name, key);
+                    });
+                    key.addEventListener('touchend', (e) => {
+                        e.preventDefault();
+                        this.stopNote(parseInt(key.dataset.note), key);
+                    });
+                });
+
+                // Computer keyboard mapping
+                const keyMap = {
+                    'KeyA': 60, // C4
+                    'KeyW': 61, // C#4
+                    'KeyS': 62, // D4
+                    'KeyE': 63, // D#4
+                    'KeyD': 64, // E4
+                    'KeyF': 65, // F4
+                    'KeyT': 66, // F#4
+                    'KeyG': 67, // G4
+                    'KeyY': 68, // G#4
+                    'KeyH': 69, // A4
+                    'KeyU': 70, // A#4
+                    'KeyJ': 71, // B4
+                    'KeyK': 72  // C5
+                };
+
+                document.addEventListener('keydown', (e) => {
+                    if (keyMap[e.code] && !e.repeat) {
+                        e.preventDefault();
+                        const note = keyMap[e.code];
+                        const keyElement = document.querySelector(`[data-note="${note}"]`);
+                        if (keyElement) {
+                            this.startNote(note, keyElement.dataset.name, keyElement);
+                        }
+                    }
+                });
+
+                document.addEventListener('keyup', (e) => {
+                    if (keyMap[e.code]) {
+                        e.preventDefault();
+                        const note = keyMap[e.code];
+                        const keyElement = document.querySelector(`[data-note="${note}"]`);
+                        if (keyElement) {
+                            this.stopNote(note, keyElement);
+                        }
+                    }
+                });
+            }
+
+            enableKeyboard() {
+                const keys = document.querySelectorAll('.key');
+                keys.forEach(key => {
+                    key.disabled = false;
+                });
+            }
+
+            disableKeyboard() {
+                const keys = document.querySelectorAll('.key');
+                keys.forEach(key => {
+                    key.disabled = true;
+                });
+            }
+
+            startNote(note, noteName, keyElement) {
+                if (!this.selectedOutput || this.isPlaying) return;
+
+                try {
+                    const message = new Uint8Array([this.noteOn, note, this.velocity]);
+                    this.selectedOutput.send(message);
+                    this.isPlaying = true;
+                    if (keyElement) {
+                        keyElement.classList.add('playing');
+                    }
+                    this.log(`Note On sent (${noteName}, vel ${this.velocity})`, 'success');
+                } catch (error) {
+                    this.log(`Error sending Note On: ${error.message}`, 'error');
+                }
+            }
+
+            stopNote(note, keyElement) {
+                if (!this.selectedOutput || !this.isPlaying) return;
+
+                try {
+                    const message = new Uint8Array([this.noteOff, note, 0]);
+                    this.selectedOutput.send(message);
+                    this.isPlaying = false;
+                    if (keyElement) {
+                        keyElement.classList.remove('playing');
+                    }
+                    this.log(`Note Off sent (${keyElement ? keyElement.dataset.name : 'note'})`, 'success');
+                } catch (error) {
+                    this.log(`Error sending Note Off: ${error.message}`, 'error');
+                }
+            }
+
+            log(message, type = 'info') {
+                const statusLog = document.getElementById('status-log');
+                const line = document.createElement('div');
+                line.className = `status-line ${type}`;
+
+                const timestamp = new Date().toLocaleTimeString();
+                line.textContent = `[${timestamp}] ${message}`;
+
+                statusLog.appendChild(line);
+                statusLog.scrollTop = statusLog.scrollHeight;
+
+                // Keep only last 20 lines
+                while (statusLog.children.length > 20) {
+                    statusLog.removeChild(statusLog.firstChild);
+                }
+            }
+        }
+
+        // Initialize the MIDI controller when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new MIDIController();
+        });
+    </script>
+</body>
+
+</html>
